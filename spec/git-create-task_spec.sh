@@ -53,6 +53,25 @@ Describe 'git-create-task.sh'
     The stdout should equal 'export TMPDIR="${PWD}/tmp"'
   End
 
+  It 'creates an empty .workspace file in the task directory'
+    set_up_and_call() {
+      unset ATLASSIAN_API_TOKEN
+      mock_first_with_rest git \
+        'mkdir -p my-repo' \
+        'true' \
+        'true' \
+        'true'
+
+      PATH="${PWD}:${PROJECT_ROOT_DIR}:${PATH}" \
+        "${PROJECT_ROOT_DIR}/git-create-task.sh" ABC-123 my-repo >/dev/null 2>&1
+      test -f ABC-123/.workspace && test ! -s ABC-123/.workspace && echo empty
+    }
+
+    When call in_tempdir set_up_and_call
+    The status should be success
+    The stdout should equal 'empty'
+  End
+
   It 'does not overwrite an existing .envrc'
     set_up_and_call() {
       unset ATLASSIAN_API_TOKEN

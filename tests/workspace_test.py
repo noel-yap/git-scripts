@@ -33,3 +33,20 @@ class TestSetupWorkspaceEnv:
         assert result.returncode == 0
         assert (tmp_path / "tmp").is_dir()
         assert (tmp_path / ".envrc").read_text() == "existing\n"
+
+    def test_creates_empty_workspace_file(self, tmp_path: Path) -> None:
+        result = _run(
+            f'source "{SHLIB}"; cd "{tmp_path}"; setup_workspace_env'
+        )
+        assert result.returncode == 0
+        assert (tmp_path / ".workspace").read_text() == ""
+
+    def test_does_not_modify_existing_workspace_file(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / ".workspace").write_text("existing\n")
+        result = _run(
+            f'source "{SHLIB}"; cd "{tmp_path}"; setup_workspace_env'
+        )
+        assert result.returncode == 0
+        assert (tmp_path / ".workspace").read_text() == "existing\n"

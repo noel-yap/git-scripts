@@ -5,9 +5,11 @@
 # setup_workspace_env — in the current (task) directory, creates a `tmp`
 # directory and, unless one already exists, a direnv `.envrc` that points
 # TMPDIR at it. direnv evaluates .envrc in its own directory, so the path is
-# ${PWD}-relative. An existing .envrc is never overwritten.
+# ${PWD}-relative. An existing .envrc is never overwritten. Also ensures an
+# empty `.workspace` file exists; an existing one is left as is.
 setup_workspace_env() {
   mkdir -p tmp
+  touch .workspace
 
   if [[ ! -e .envrc ]]; then
     # ${PWD} must expand when direnv evaluates .envrc, not when it is written.

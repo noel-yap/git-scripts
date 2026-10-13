@@ -36,7 +36,8 @@ shopt -s inherit_errexit
 #   if no projects are found.
 # - Creates and enters a directory named after the branch.
 # - Sets up the workspace environment in the task directory (a `tmp` directory
-#   and a direnv `.envrc`, unless one exists, that points TMPDIR at it).
+#   and a direnv `.envrc`, unless one exists, that points TMPDIR at it, plus an
+#   empty `.workspace` file).
 # - For each PROJECT, runs `git cwc <project>` to clone/checkout a working copy under
 #   that directory, then creates and switches to the new branch in the project repo and
 #   pushes it to origin with upstream tracking.
