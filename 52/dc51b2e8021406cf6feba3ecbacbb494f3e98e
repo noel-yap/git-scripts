@@ -1,0 +1,43 @@
+README.md
+  s_01a0418e9210dc::t_cbb48626b50866 197,200
+git-create-task.sh
+  s_24308d583dc80a::t_892ba941d8d62c 28-32
+task.shlib
+  s_24308d583dc80a::t_42f803e0949069 77-82,84,90,102-121,134-136,152-156,165-174,188
+tests/task_test.py
+  s_24308d583dc80a::t_1ac51ff0bfd2f3 10,38-41,448-492,570-571,583-584,595-596,607-608,621,650-651,657-726
+spec/git-create-task_spec.sh
+  s_b94ff811b30868::t_81f48b78c767f4 63-65,67-69,93-94,118-120,122-124,149-151,153-155,180-182,184-186,212-215,219,250,263-292
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "52dc51b2e8021406cf6feba3ecbacbb494f3e98e",
+  "prompts": {},
+  "sessions": {
+    "s_01a0418e9210dc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "189b4f92-fe52-445a-8fef-77ad3c32e94b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Noel Yap <noel.yap+github.com@gmail.com>"
+    },
+    "s_24308d583dc80a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b33e141d-f1ef-4dfb-994d-c5ab7fb1f759",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Noel Yap <noel.yap+github.com@gmail.com>"
+    },
+    "s_b94ff811b30868": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a7341f48-f182-40a6-b463-55aac053634a",
+        "model": "unknown"
+      },
+      "human_author": "Noel Yap <noel.yap+github.com@gmail.com>"
+    }
+  }
+}
