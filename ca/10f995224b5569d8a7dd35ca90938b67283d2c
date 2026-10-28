@@ -1,0 +1,19 @@
+string.shlib
+  s_05293c70280e31::t_262547827a8320 37,66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ca10f995224b5569d8a7dd35ca90938b67283d2c",
+  "prompts": {},
+  "sessions": {
+    "s_05293c70280e31": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c9041bf2-9a2f-4a60-9dbf-24837f41347d",
+        "model": "unknown"
+      },
+      "human_author": "Noel Yap <noel.yap+github.com@gmail.com>"
+    }
+  }
+}
