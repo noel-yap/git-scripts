@@ -1,0 +1,41 @@
+git-create-task.sh
+  s_24308d583dc80a::t_79f2d6165a71c5 39-40
+tests/workspace_test.py
+  s_9e854e10e03154::t_4fd5fabf2ea531 36-52
+spec/git-create-task_spec.sh
+  s_b94ff811b30868::t_a2d753d035d494 56-74
+workspace.shlib
+  s_9e854e10e03154::t_6eda53bc774337 8-9,12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6dbef3190f0f90dfb354f06ad9396186ebba230a",
+  "prompts": {},
+  "sessions": {
+    "s_24308d583dc80a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b33e141d-f1ef-4dfb-994d-c5ab7fb1f759",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Noel Yap <noel.yap+github.com@gmail.com>"
+    },
+    "s_9e854e10e03154": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ac07ba31-4567-4393-9193-49dab1c68c77",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Noel Yap <noel.yap+github.com@gmail.com>"
+    },
+    "s_b94ff811b30868": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a7341f48-f182-40a6-b463-55aac053634a",
+        "model": "unknown"
+      },
+      "human_author": "Noel Yap <noel.yap+github.com@gmail.com>"
+    }
+  }
+}
