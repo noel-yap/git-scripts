@@ -1,0 +1,14 @@
+git-clone-with-cache.sh
+  h_c58334d516af27 16-18,43-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "facaa39626d68e5e7c024157df3d0546ecda9e1d",
+  "prompts": {},
+  "humans": {
+    "h_c58334d516af27": {
+      "author": "Noel Yap <noel.yap+github.com@gmail.com>"
+    }
+  }
+}
