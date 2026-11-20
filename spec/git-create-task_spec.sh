@@ -4,6 +4,10 @@ eval "$(shellspec - -c) exit 1"
 
 Describe 'git-create-task.sh'
 
+  # Keep `direnv allow` from touching the real allow database.
+  BeforeEach 'export XDG_DATA_HOME="$(mktemp -d "${TMPDIR:-/tmp}/xdg.XXXXXXXX")"'
+  AfterEach 'rm -rf "${XDG_DATA_HOME}"; unset XDG_DATA_HOME'
+
   It 'restores directory permissions on exit'
     set_up_and_call() {
       unset ATLASSIAN_API_TOKEN
@@ -51,6 +55,26 @@ Describe 'git-create-task.sh'
     When call in_tempdir set_up_and_call
     The status should be success
     The stdout should equal 'export TMPDIR="${PWD}/tmp"'
+  End
+
+  It 'runs direnv allow after creating the .envrc'
+    set_up_and_call() {
+      unset ATLASSIAN_API_TOKEN
+      mock_first_with_rest git \
+        'mkdir -p my-repo' \
+        'true' \
+        'true' \
+        'true'
+      printf '#!/bin/bash\necho "direnv $*"\n' > direnv
+      chmod +x direnv
+
+      PATH="${PWD}:${PROJECT_ROOT_DIR}:${PATH}" \
+        "${PROJECT_ROOT_DIR}/git-create-task.sh" ABC-123 my-repo 2>&1 | grep '^direnv '
+    }
+
+    When call in_tempdir set_up_and_call
+    The status should be success
+    The stdout should equal 'direnv allow'
   End
 
   It 'creates an empty .workspace file in the task directory'
@@ -292,6 +316,33 @@ Describe 'git-create-task.sh'
     The status should be success
     The stdout should end with '/my-repo'
     The stderr should not be blank
+  End
+
+  It 'clones every "Repositories" label when no PROJECT_DIR_NAME is given'
+    set_up_and_call() {
+      export ATLASSIAN_API_TOKEN=test LINEAR_API_KEY=test
+      printf '%s\n' '#!/bin/sh' 'exit 44' > security
+      chmod +x security
+      # Same call shape as the single-label spec, but the label-parse jq call
+      # emits two repos, one per line.
+      mock_first_with_rest curl 'echo "{}"' 'echo "{}"'
+      mock_first_with_rest jq \
+        'echo "{}"' \
+        'cat > /dev/null; printf "\nDo stuff\n"' \
+        'echo "{}"' \
+        'cat > /dev/null; printf "my-repo\nother-repo\n"'
+      # CWD-independent mock: creates the project dir named after the cwc argument.
+      printf '%s\n' '#!/bin/sh' 'case "$1" in cwc) mkdir -p "$2" ;; esac' > git
+      chmod +x git
+
+      PATH="${PWD}:${PROJECT_ROOT_DIR}:${PATH}" \
+        "${PROJECT_ROOT_DIR}/git-create-task.sh" ABC-123
+    }
+
+    When call in_tempdir set_up_and_call
+    The status should be success
+    The line 1 of stdout should end with '/my-repo'
+    The line 2 of stdout should end with '/other-repo'
   End
 
   It 'fails when no PROJECT_DIR_NAME is given and the Linear issue has no "Repositories" label'

@@ -5,7 +5,8 @@
 # setup_workspace_env — in the current (task) directory, creates a `tmp`
 # directory and, unless one already exists, a direnv `.envrc` that points
 # TMPDIR at it. direnv evaluates .envrc in its own directory, so the path is
-# ${PWD}-relative. An existing .envrc is never overwritten. Also ensures an
+# ${PWD}-relative. A newly created .envrc is approved with `direnv allow`; an
+# existing .envrc is never overwritten or re-approved. Also ensures an
 # empty `.workspace` file exists; an existing one is left as is.
 setup_workspace_env() {
   mkdir -p tmp
@@ -15,5 +16,9 @@ setup_workspace_env() {
     # ${PWD} must expand when direnv evaluates .envrc, not when it is written.
     # shellcheck disable=SC2016
     echo 'export TMPDIR="${PWD}/tmp"' > .envrc
+    # A newly created .envrc is inert until approved; skip if direnv is absent.
+    if command -v direnv > /dev/null; then
+      direnv allow
+    fi
   fi
 }
