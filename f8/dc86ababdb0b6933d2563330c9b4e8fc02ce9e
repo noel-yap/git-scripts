@@ -1,0 +1,31 @@
+spec/git-create-task_spec.sh
+  s_b94ff811b30868::t_17b02d1e84d474 7-10,60-79,321-347
+tests/workspace_test.py
+  s_9e854e10e03154::t_46fb4e057a3910 8,11-12,18-30,36,38,44,47,53-74,76,82,86
+workspace.shlib
+  s_9e854e10e03154::t_5b8f913a8ed9e8 8-9,19-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f8dc86ababdb0b6933d2563330c9b4e8fc02ce9e",
+  "prompts": {},
+  "sessions": {
+    "s_9e854e10e03154": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ac07ba31-4567-4393-9193-49dab1c68c77",
+        "model": "unknown"
+      },
+      "human_author": "Noel Yap <noel.yap+github.com@gmail.com>"
+    },
+    "s_b94ff811b30868": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a7341f48-f182-40a6-b463-55aac053634a",
+        "model": "unknown"
+      },
+      "human_author": "Noel Yap <noel.yap+github.com@gmail.com>"
+    }
+  }
+}
