@@ -1,0 +1,14 @@
+.tmp-agent/shellspec-yY3uMUBk/main-file
+  h_c58334d516af27 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3716bc5ea9faeb6d82998b566d9e737bce4fd2cf",
+  "prompts": {},
+  "humans": {
+    "h_c58334d516af27": {
+      "author": "Noel Yap <noel.yap+github.com@gmail.com>"
+    }
+  }
+}
