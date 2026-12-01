@@ -22,3 +22,42 @@ setup_workspace_env() {
     fi
   fi
 }
+
+# setup_project_claude_settings — in the current (project) directory, creates
+# `.claude/settings.local.json` granting Claude access to the parent (task)
+# directory (the equivalent of `/add-dir ..`). Requires jq: returns 1 with an
+# error on stderr if it is missing. A missing file starts as `{}`; ".." is then
+# merged into .permissions.additionalDirectories with all other keys preserved
+# (idempotent), so a fresh file is jq-formatted. An existing file that is not
+# valid JSON is left untouched, with a warning on stderr. The file is
+# machine-local, so it is also added to the worktree's info/exclude (once) to
+# keep it out of git.
+setup_project_claude_settings() {
+  if ! command -v jq > /dev/null; then
+    echo "error: jq is required to set up .claude/settings.local.json" >&2
+    return 1
+  fi
+
+  local -r _settings='.claude/settings.local.json'
+
+  mkdir -p .claude
+  [[ -e "${_settings}" ]] || echo '{}' > "${_settings}"
+
+  local _tmp
+  _tmp="$(mktemp ".claude/settings.local.json.XXXXXX")"
+  if jq '.permissions.additionalDirectories |= ((. // []) + [".."] | unique)' \
+    "${_settings}" > "${_tmp}" 2> /dev/null; then
+    mv "${_tmp}" "${_settings}"
+  else
+    rm -f "${_tmp}"
+    echo "warning: ${_settings} is not valid JSON; left unchanged" >&2
+  fi
+
+  local _exclude
+  _exclude="$(git rev-parse --git-path info/exclude)"
+
+  if [[ -n "${_exclude}" ]] && ! grep -qxF "${_settings}" "${_exclude}" 2> /dev/null; then
+    mkdir -p "$(dirname "${_exclude}")"
+    echo "${_settings}" >> "${_exclude}"
+  fi
+}

@@ -209,6 +209,7 @@ Behavior:
 - When no `PROJECT` is given, fetches the Linear issue's `"Repositories"` label group and uses each label's value (with any `org/` prefix stripped to a bare repo name) as a project. This assumes the label's org matches your configured default org (`GIT_ORG`, used by `git cwc`) — a repo actually hosted under a different org will silently resolve to the wrong remote.
 - Creates a subdirectory named after the branch and `cd`s into it.
 - For each `PROJECT`, runs `git cwc --worktree=BRANCH --start=TRUNK PROJECT` (requires your local `git cwc` helper), which adds a linked worktree of the project's cache hub in the task directory on a new branch (`branchName`, `TASK_ID：SUMMARY`, or `TASK_ID` if no token) created from trunk. The branch's `parent` (trunk), `union` (the starting trunk commit) and `task-id` are recorded in the hub's shared config. Remove the task with `git rt`. Task directories made by older versions are plain clones and keep working.
+- In each project, writes `.claude/settings.local.json` adding the task directory (`..`) to Claude's `additionalDirectories`, the equivalent of running `/add-dir ..`. An existing file has `..` merged in with other keys preserved; a file that is not valid JSON is left untouched with a warning. Requires `jq` (the command fails if it is missing). The file is excluded from git via the worktree's `info/exclude`.
 - Prints one `TASK_SLUG/PROJECT` workspace path per project to stdout; git and diagnostic output goes to stderr. The `ct` alias opens each printed path in `ide`.
 
 ### git edit-pr

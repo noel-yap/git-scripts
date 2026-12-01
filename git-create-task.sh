@@ -42,6 +42,11 @@ shopt -s inherit_errexit
 #   adds a linked worktree of the project's cache hub under that directory, on a new
 #   branch created from trunk. The branch's stack metadata (parent = trunk, union = the
 #   trunk commit it starts from) and task-id are then recorded in the hub's shared config.
+# - Each project also gets `.claude/settings.local.json` adding the task directory (`..`)
+#   to Claude's additionalDirectories, i.e. `/add-dir ..`. An existing file has `..` merged
+#   in (other keys preserved); one that is not valid JSON is left untouched with a warning.
+#   Requires `jq` (the step fails if it is missing); fresh files are jq-formatted.
+#   The file is excluded from git via the worktree's info/exclude.
 # - Prints one "<task_slug>/<project>" workspace path per project to stdout; git and
 #   diagnostic output goes to stderr.
 #
@@ -131,6 +136,7 @@ for project_arg in "${project_args[@]}"; do
     cd "${project}" >/dev/null
     set_branch_lineage "${branch}" "$(get_trunk)" "$(git rev-parse HEAD)"
     git config "branch.${branch}.task-id" "${task}"
+    setup_project_claude_settings
   )
 
   echo "${task_slug}/${project}"
