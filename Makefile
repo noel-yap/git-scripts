@@ -4,7 +4,9 @@
 # pytest suite lives under tests/.
 
 SHELLSPEC ?= shellspec
-PYTEST ?= pytest
+# Prefer pytest on PATH; otherwise fall back to the pyenv shim, since
+# non-interactive shells (e.g. make's) often lack pyenv's shims on PATH.
+PYTEST ?= $(or $(shell command -v pytest 2>/dev/null),$(HOME)/.pyenv/shims/pytest)
 
 # Stamp recording that submodules were last synced. Lives under .git/ so it is
 # never committed and is inherently per-clone. .gitmodules is its prerequisite,
@@ -37,5 +39,8 @@ test-shell: $(SUBMODULE_STAMP)
 # pytest suites under tests/. These suites use no pytest plugins, so disable
 # plugin autoloading: it keeps a broken third-party plugin installed elsewhere
 # in the environment from aborting collection before any test runs.
+# test-support/no-credentials stubs `op`, `aws` and `security` so tests never
+# query real credential stores (see spec/spec_helper.sh).
 test-python: $(SUBMODULE_STAMP)
-	PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 $(PYTEST) tests/
+	PATH="$(CURDIR)/test-support/no-credentials:$$PATH" \
+	  PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 $(PYTEST) tests/

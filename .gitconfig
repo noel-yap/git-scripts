@@ -19,6 +19,7 @@
 	reap = "!git-reap.sh"
 	rmcb = "!git-rmcb.sh"
 	rpr = "!ide \"$(git-review-pr.sh \"$@\" | tee /dev/tty | tail -n 1)\" #"
+	rt = "!git-rm-task.sh"
 	sever = "rb"
 	snapshot = "!git-snapshot.sh"
 	sow = push

@@ -30,3 +30,42 @@ get_repo_coordinates() {
 
   printf 'git_domain=%q\ngit_org=%q\nproject=%q\n' "${git_domain}" "${git_org}" "${project}"
 }
+
+# add_hub_worktree HUB DEST BRANCH START_POINT TRACK — adds a linked worktree
+# of the cache hub HUB at DEST with BRANCH checked out.
+# - START_POINT empty: BRANCH must already exist in HUB.
+# - START_POINT given (TRUNK means HUB's `origin/<default branch>`): BRANCH is
+#   created from it, tracking it only when TRACK is `true`. If BRANCH already
+#   exists it is reused and fast-forwarded to START_POINT (best effort).
+# - Fails, naming the worktree, when another worktree already has BRANCH.
+# Requires branch.shlib to be sourced.
+add_hub_worktree() {
+  local -r _hub="$1"
+  local -r _dest="$2"
+  local -r _branch="$3"
+  local _start_point="$4"
+  local -r _track="$5"
+  local _holder
+
+  _holder="$(cd "${_hub}" && get_branch_worktree "${_branch}")"
+  if [[ -n "${_holder}" ]]; then
+    echo "ERROR: Branch '${_branch}' is checked out in worktree: ${_holder}" >&2
+    return 1
+  fi
+
+  if [[ "${_start_point}" == TRUNK ]]; then
+    _start_point="origin/$(cd "${_hub}" && get_trunk)"
+  fi
+
+  if [[ -z "${_start_point}" ]]; then
+    git_in_worktree "${_hub}" worktree add "${_dest}" "${_branch}"
+  elif git_in_worktree "${_hub}" show-ref --verify --quiet "refs/heads/${_branch}"; then
+    git_in_worktree "${_hub}" worktree add "${_dest}" "${_branch}"
+    git_in_worktree "${_dest}" merge --ff-only "${_start_point}" \
+      || echo "WARNING: '${_branch}' could not be fast-forwarded to '${_start_point}'." >&2
+  elif [[ "${_track}" == true ]]; then
+    git_in_worktree "${_hub}" worktree add --track -b "${_branch}" "${_dest}" "${_start_point}"
+  else
+    git_in_worktree "${_hub}" worktree add --no-track -b "${_branch}" "${_dest}" "${_start_point}"
+  fi
+}

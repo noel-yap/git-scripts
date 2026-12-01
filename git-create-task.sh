@@ -19,8 +19,8 @@ shopt -s inherit_errexit
 #                       https://linear.app/<workspace>/issue/<KEY>/... URL).
 #                       Used to derive the branch name.
 # - PROJECT_DIR_NAME... (Optional) One or more project directory names (or git@ SSH URLs).
-#                       Each is cloned via `git cwc` into the task directory and branched
-#                       independently. When omitted, projects are derived from the Linear
+#                       Each becomes a worktree (via `git cwc --worktree`) in the task
+#                       directory, branched independently. When omitted, projects are derived from the Linear
 #                       issue's "Repositories" label group (each label's "org/" prefix is
 #                       stripped to a bare repo name -- see Notes).
 #
@@ -38,9 +38,10 @@ shopt -s inherit_errexit
 # - Sets up the workspace environment in the task directory (a `tmp` directory
 #   and a direnv `.envrc`, unless one exists, that points TMPDIR at it, plus an
 #   empty `.workspace` file).
-# - For each PROJECT, runs `git cwc <project>` to clone/checkout a working copy under
-#   that directory, then creates and switches to the new branch in the project repo and
-#   pushes it to origin with upstream tracking.
+# - For each PROJECT, runs `git cwc --worktree=<branch> --start=TRUNK <project>`, which
+#   adds a linked worktree of the project's cache hub under that directory, on a new
+#   branch created from trunk. The branch's stack metadata (parent = trunk, union = the
+#   trunk commit it starts from) and task-id are then recorded in the hub's shared config.
 # - Prints one "<task_slug>/<project>" workspace path per project to stdout; git and
 #   diagnostic output goes to stderr.
 #
@@ -48,13 +49,15 @@ shopt -s inherit_errexit
 # - `acli` (Atlassian CLI) with Jira access configured.
 # - `jq` and `sed` for processing JSON and text.
 # - `git` and an authenticated remote named `origin`.
-# - A custom command `git cwc` available in PATH (used to create/checkout a cached
-#   working copy of the specified project directory).
+# - A custom command `git cwc` available in PATH (used to add a worktree of the cached
+#   hub clone of the specified project).
 # - macOS (path to bash and Chrome usage in other scripts suggests this environment).
 #
 # Notes
-# - This script assumes `git cwc <project>` creates a subdirectory `<project>` in the
-#   current directory; adjust if your `git cwc` behaves differently.
+# - This script assumes `git cwc --worktree=... <project>` creates a subdirectory
+#   `<project>` in the current directory; adjust if your `git cwc` behaves differently.
+# - Task directories created by older versions are full clones and keep working; only
+#   new tasks use worktrees (remove them with `git rt`).
 # - No validation is performed on arguments or tool availability; ensure prerequisites
 #   are installed.
 # - Linear "Repositories" labels are "org/repo" strings, but `git cwc`/`get_project` only
@@ -69,6 +72,8 @@ shopt -s inherit_errexit
 #     -> prepares my-repo and other-repo, creating/pushing branch ABC-123.<summary> in each
 #     -> prints "ABC-123.<summary>/my-repo" and "ABC-123.<summary>/other-repo"
 
+# shellcheck source=branch.shlib
+. "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/branch.shlib"
 # shellcheck source=task.shlib
 . "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/task.shlib"
 # shellcheck source=project.shlib
@@ -120,11 +125,11 @@ setup_workspace_env
 for project_arg in "${project_args[@]}"; do
   project="$(get_project "${project_arg}")"
 
-  git cwc "${project_arg}" 1>&2
+  git cwc --worktree="${branch}" --start=TRUNK "${project_arg}" 1>&2
 
   (
     cd "${project}" >/dev/null
-    git bud "${branch}" 1>&2
+    set_branch_lineage "${branch}" "$(get_trunk)" "$(git rev-parse HEAD)"
     git config "branch.${branch}.task-id" "${task}"
   )
 

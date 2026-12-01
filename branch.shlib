@@ -25,3 +25,49 @@ get_children_branches() {
 
   (git config --get-regexp '^branch\..*\.parent' "^${_branch}$" || true) | sed -E 's|^branch\.(.*)\.parent .*|\1|'
 }
+
+# get_branch_worktree BRANCH — prints the path of the worktree (including the
+# main one) that has BRANCH checked out, or nothing when no worktree does.
+get_branch_worktree() {
+  local -r _branch="$1"
+
+  git worktree list --porcelain | awk -v ref="refs/heads/${_branch}" '
+    /^worktree / { wt = substr($0, 10) }
+    $0 == "branch " ref && !found { print wt; found = 1 }
+  '
+}
+
+# get_other_branch_worktree BRANCH — like get_branch_worktree, but prints
+# nothing when the worktree holding BRANCH is the current one.
+get_other_branch_worktree() {
+  local -r _branch="$1"
+  local _wt _here
+
+  _wt="$(get_branch_worktree "${_branch}")"
+  _here="$(git rev-parse --show-toplevel)"
+  if [[ -n "${_wt}" && "$(realpath "${_wt}")" != "$(realpath "${_here}")" ]]; then
+    printf '%s\n' "${_wt}"
+  fi
+}
+
+# set_branch_lineage BRANCH PARENT UNION — records BRANCH's stack metadata
+# (branch.BRANCH.parent and branch.BRANCH.union) in git config.
+set_branch_lineage() {
+  local -r _branch="$1"
+  local -r _parent="$2"
+  local -r _union="$3"
+
+  git config "branch.${_branch}.parent" "${_parent}"
+  git config "branch.${_branch}.union" "${_union}"
+}
+
+# git_in_worktree WORKTREE GIT_ARGS… — runs git in WORKTREE. Git may export
+# GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE to shell aliases (e.g. when run from a
+# linked worktree); they would make `git -C` operate on the caller's worktree
+# instead of WORKTREE, so they are cleared first.
+git_in_worktree() {
+  local -r _worktree="$1"
+  shift
+
+  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -C "${_worktree}" "$@"
+}

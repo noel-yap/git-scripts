@@ -195,6 +195,109 @@ Describe 'share-claude-memory.shlib'
       The status should be success
     End
 
+    It 'adds the exclude pattern to the main repository when run in a linked worktree'
+      test_ignore_claude_local_settings_worktree() {
+        mkdir hub
+        cd hub > /dev/null
+        git init > /dev/null 2>&1
+        touch file
+        git add file
+        git commit -m 'initial' > /dev/null 2>&1
+        git worktree add ../task-wt -b task > /dev/null 2>&1
+
+        export GIT_CONFIG_GLOBAL=/dev/null
+        export GIT_CONFIG_NOSYSTEM=1
+        export XDG_CONFIG_HOME="$PWD/xdg-config-empty"
+        mkdir -p "${XDG_CONFIG_HOME}"
+
+        ignore_claude_local_settings "$(realpath ../task-wt)"
+
+        grep -q '\.claude/settings\.local\.json' .git/info/exclude || exit 1
+        git -C ../task-wt check-ignore -q .claude/settings.local.json || exit 1
+      }
+
+      When call in_tempdir test_ignore_claude_local_settings_worktree
+      The status should be success
+    End
+
+  End
+
+  Describe 'remove_claude_project_state'
+
+    It 'removes the state directory for the resolved path under CLAUDE_CONFIG_DIR'
+      test_remove_claude_project_state() {
+        local config_dir="$PWD/claude-config"
+        local project_dir="$PWD/my.project"
+        local encoded
+        mkdir -p "${project_dir}" "${config_dir}/projects/other"
+        project_dir="$(cd "${project_dir}" && pwd -P)"
+        encoded="${project_dir//[^A-Za-z0-9]/-}"
+        mkdir -p "${config_dir}/projects/${encoded}"
+        touch "${config_dir}/projects/${encoded}/session.jsonl"
+
+        CLAUDE_CONFIG_DIR="${config_dir}" remove_claude_project_state "${project_dir}"
+
+        [ ! -e "${config_dir}/projects/${encoded}" ] || exit 1
+        [ -d "${config_dir}/projects/other" ] || exit 1
+      }
+
+      When call in_tempdir test_remove_claude_project_state
+      The status should be success
+    End
+
+    It 'resolves symlinks before encoding'
+      test_remove_claude_project_state_symlink() {
+        local config_dir="$PWD/claude-config"
+        local real_dir encoded
+        mkdir -p real
+        ln -s real link
+        real_dir="$(CDPATH= cd real && pwd -P)"
+        encoded="${real_dir//[^A-Za-z0-9]/-}"
+        mkdir -p "${config_dir}/projects/${encoded}"
+
+        CLAUDE_CONFIG_DIR="${config_dir}" remove_claude_project_state "$PWD/link"
+
+        [ ! -e "${config_dir}/projects/${encoded}" ] || exit 1
+      }
+
+      When call in_tempdir test_remove_claude_project_state_symlink
+      The status should be success
+    End
+
+    It 'defaults to ~/.claude and leaves the shared memory directory alone'
+      test_remove_claude_project_state_default() {
+        local encoded
+        export HOME="$PWD/fakehome"
+        unset CLAUDE_CONFIG_DIR
+        mkdir -p project "${HOME}/.claude/projects" "$PWD/cache.claude-memory"
+        encoded="$(CDPATH= cd project && pwd -P)"
+        encoded="${encoded//[^A-Za-z0-9]/-}"
+        mkdir -p "${HOME}/.claude/projects/${encoded}"
+        touch "${HOME}/.claude.json"
+
+        remove_claude_project_state "$PWD/project"
+
+        [ ! -e "${HOME}/.claude/projects/${encoded}" ] || exit 1
+        [ -d "$PWD/cache.claude-memory" ] || exit 1
+        [ -f "${HOME}/.claude.json" ] || exit 1
+      }
+
+      When call in_tempdir test_remove_claude_project_state_default
+      The status should be success
+    End
+
+    It 'succeeds silently when there is no state directory'
+      test_remove_claude_project_state_missing() {
+        mkdir -p project
+        CLAUDE_CONFIG_DIR="$PWD/claude-config" remove_claude_project_state "$PWD/project"
+      }
+
+      When call in_tempdir test_remove_claude_project_state_missing
+      The status should be success
+      The output should be blank
+      The stderr should be blank
+    End
+
   End
 
 End

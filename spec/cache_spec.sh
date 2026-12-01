@@ -7,55 +7,34 @@ eval "$(shellspec - -c) exit 1"
 
 Describe 'cache.shlib'
 
-  Describe 'get_cache_dir'
+  Describe 'is_cache_clone'
 
-    It 'returns cache.dir from git config when set'
-      set_up_and_call() {
-        {
-          init_repo
-          set_cache_dir /some/cache/dir
-        } >/dev/null 2>&1
-
-        get_cache_dir
-      }
-
-      When call in_tempdir set_up_and_call
-      The status should be success
-      The stdout should equal '/some/cache/dir'
-    End
-
-    It 'falls back to the fetch remote URL when cache.dir is not set'
+    It 'succeeds when origin is a local directory'
       set_up_and_call() {
         {
           init_repo
           init_remote
         } >/dev/null 2>&1
 
-        get_cache_dir
+        is_cache_clone
       }
 
       When call in_tempdir set_up_and_call
       The status should be success
-      The stdout should equal 'remote.git'
     End
 
-  End
-
-  Describe 'set_cache_dir'
-
-    It 'sets cache.dir in git config'
+    It 'fails when origin is not a local directory'
       set_up_and_call() {
         {
           init_repo
-          set_cache_dir /some/cache/dir
+          git remote add origin git@example.com:org/repo.git
         } >/dev/null 2>&1
 
-        get_cache_dir
+        is_cache_clone
       }
 
       When call in_tempdir set_up_and_call
-      The status should be success
-      The stdout should equal '/some/cache/dir'
+      The status should be failure
     End
 
   End

@@ -43,11 +43,19 @@ write_auto_memory_setting() {
 }
 
 # ignore_claude_local_settings PROJECT_DIR — appends
-# .claude/settings.local.json to PROJECT_DIR/.git/info/exclude, unless
-# it's already ignored there or via a tracked .gitignore.
+# .claude/settings.local.json to the repository's info/exclude file, unless
+# it's already ignored there or via a tracked .gitignore. PROJECT_DIR may be
+# a clone or a linked worktree (where .git is a file); the exclude file is
+# located with `git rev-parse --git-path`, so linked worktrees share their
+# main repository's one.
 ignore_claude_local_settings() {
   local project_dir="$1"
-  local exclude_file="${project_dir}/.git/info/exclude"
+  local exclude_file
+  exclude_file="$(git -C "${project_dir}" rev-parse --git-path info/exclude)"
+  # --git-path is relative to the -C directory unless the path is outside it.
+  if [[ "${exclude_file}" != /* ]]; then
+    exclude_file="${project_dir}/${exclude_file}"
+  fi
 
   if git -C "${project_dir}" check-ignore -q .claude/settings.local.json; then
     return 0
@@ -55,4 +63,34 @@ ignore_claude_local_settings() {
 
   mkdir -p "$(dirname "${exclude_file}")"
   printf '%s\n' '.claude/settings.local.json' >> "${exclude_file}"
+}
+
+# remove_claude_project_state PATH — deletes Claude Code's per-path state
+# directory, ${CLAUDE_CONFIG_DIR:-~/.claude}/projects/<encoded-path>, where
+# <encoded-path> is PATH's absolute, symlink-resolved form with every
+# character outside [A-Za-z0-9] replaced by '-'. If PATH no longer exists it
+# is used as given, so callers should pass an already-resolved path. Does
+# nothing if the state directory doesn't exist. The shared memory directory
+# (see get_shared_claude_memory_dir) and ~/.claude.json are left alone.
+remove_claude_project_state() {
+  local path="$1"
+  local resolved encoded state_dir
+
+  if [[ -d "${path}" ]]; then
+    resolved="$(CDPATH="" cd "${path}" && pwd -P)"
+  else
+    resolved="${path}"
+  fi
+
+  encoded="${resolved//[^A-Za-z0-9]/-}"
+  if [[ -z "${encoded}" ]]; then
+    return 0
+  fi
+
+  # The encoded name contains no '/', so state_dir is always a direct child
+  # of the projects directory.
+  state_dir="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/projects/${encoded}"
+  if [[ -d "${state_dir}" ]]; then
+    rm -rf "${state_dir}"
+  fi
 }

@@ -20,4 +20,21 @@ else
   BRANCH_NAME="$(get_trunk)"
 fi
 
+if [[ "${BRANCH_NAME}" == '@{-1}' ]]; then
+  resolved_branch="$(git rev-parse --abbrev-ref '@{-1}' 2>/dev/null || true)"
+else
+  resolved_branch="${BRANCH_NAME}"
+fi
+readonly resolved_branch
+
+# git can't switch to a branch that another worktree has checked out; point at
+# that worktree instead of surfacing git's error.
+if [[ -n "${resolved_branch}" ]]; then
+  branch_worktree="$(get_other_branch_worktree "${resolved_branch}")"
+  if [[ -n "${branch_worktree}" ]]; then
+    echo "ERROR: Branch '${resolved_branch}' is checked out in worktree: ${branch_worktree}" >&2
+    exit 1
+  fi
+fi
+
 git switch -- "${BRANCH_NAME}"

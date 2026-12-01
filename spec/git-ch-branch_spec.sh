@@ -62,4 +62,24 @@ Describe 'git-ch-branch.sh'
     The stdout should be blank
     The stderr should equal "Switched to branch 'branch-1'"
   End
+
+  It 'fails with the worktree path when the branch is checked out in another worktree'
+    set_up_repo_and_workspace_then_call_git_ch_branch() {
+      {
+        mkdir hub
+        cd hub
+        init_repo
+        git worktree add ../other-wt -b other
+      } >/dev/null 2>&1
+
+      "${PROJECT_ROOT_DIR}/git-ch-branch.sh" other
+    }
+
+    When call in_tempdir set_up_repo_and_workspace_then_call_git_ch_branch
+
+    The status should be failure
+    The stdout should be blank
+    The stderr should include "Branch 'other' is checked out in worktree:"
+    The stderr should include 'other-wt'
+  End
 End

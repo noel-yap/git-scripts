@@ -26,6 +26,102 @@ Describe 'branch.shlib'
 
   End
 
+  Describe 'get_branch_worktree'
+
+    It 'prints the path of the worktree that has the branch checked out'
+      set_up_and_call() {
+        {
+          mkdir hub
+          cd hub
+          init_repo
+          git worktree add ../task-wt -b task
+        } >/dev/null 2>&1
+
+        [ "$(realpath "$(get_branch_worktree task)")" = "$(realpath ../task-wt)" ] && echo match
+      }
+
+      When call in_tempdir set_up_and_call
+      The status should be success
+      The stdout should equal 'match'
+    End
+
+    It 'prints nothing for a branch no worktree has checked out'
+      set_up_and_call() {
+        {
+          mkdir hub
+          cd hub
+          init_repo
+          git branch idle
+        } >/dev/null 2>&1
+
+        get_branch_worktree idle
+      }
+
+      When call in_tempdir set_up_and_call
+      The status should be success
+      The stdout should be blank
+    End
+
+  End
+
+  Describe 'get_other_branch_worktree'
+
+    It 'prints nothing when the branch is checked out in the current worktree'
+      set_up_and_call() {
+        {
+          mkdir hub
+          cd hub
+          init_repo
+        } >/dev/null 2>&1
+
+        get_other_branch_worktree main
+      }
+
+      When call in_tempdir set_up_and_call
+      The status should be success
+      The stdout should be blank
+    End
+
+    It 'prints the other worktree path when the branch is checked out elsewhere'
+      set_up_and_call() {
+        {
+          mkdir hub
+          cd hub
+          init_repo
+          git worktree add ../task-wt -b task
+        } >/dev/null 2>&1
+
+        [ "$(realpath "$(get_other_branch_worktree task)")" = "$(realpath ../task-wt)" ] && echo match
+      }
+
+      When call in_tempdir set_up_and_call
+      The status should be success
+      The stdout should equal 'match'
+    End
+
+  End
+
+  Describe 'set_branch_lineage'
+
+    It 'records the parent and union of the branch in git config'
+      set_up_and_call() {
+        {
+          init_repo
+        } >/dev/null 2>&1
+
+        set_branch_lineage feature main abc123
+        git config branch.feature.parent
+        git config branch.feature.union
+      }
+
+      When call in_tempdir set_up_and_call
+      The status should be success
+      The line 1 of stdout should equal 'main'
+      The line 2 of stdout should equal 'abc123'
+    End
+
+  End
+
   Describe 'get_parent_branch'
 
     It 'returns trunk when branch.parent is not set'

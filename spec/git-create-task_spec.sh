@@ -19,6 +19,8 @@ Describe 'git-create-task.sh'
           'mkdir -p my-repo' \
           'true' \
           'true' \
+          'true' \
+          'true' \
           'true'
       )
       chmod 555 "${tmpdir}"
@@ -45,6 +47,8 @@ Describe 'git-create-task.sh'
         'mkdir -p my-repo' \
         'true' \
         'true' \
+        'true' \
+        'true' \
         'true'
 
       PATH="${PWD}:${PROJECT_ROOT_DIR}:${PATH}" \
@@ -62,6 +66,8 @@ Describe 'git-create-task.sh'
       unset ATLASSIAN_API_TOKEN
       mock_first_with_rest git \
         'mkdir -p my-repo' \
+        'true' \
+        'true' \
         'true' \
         'true' \
         'true'
@@ -84,6 +90,8 @@ Describe 'git-create-task.sh'
         'mkdir -p my-repo' \
         'true' \
         'true' \
+        'true' \
+        'true' \
         'true'
 
       PATH="${PWD}:${PROJECT_ROOT_DIR}:${PATH}" \
@@ -101,6 +109,8 @@ Describe 'git-create-task.sh'
       unset ATLASSIAN_API_TOKEN
       mock_first_with_rest git \
         'mkdir -p my-repo' \
+        'true' \
+        'true' \
         'true' \
         'true' \
         'true'
@@ -124,6 +134,8 @@ Describe 'git-create-task.sh'
         'mkdir -p my-repo' \
         'true' \
         'true' \
+        'true' \
+        'true' \
         'true'
 
       PATH="${PWD}:${PROJECT_ROOT_DIR}:${PATH}" \
@@ -136,7 +148,7 @@ Describe 'git-create-task.sh'
     The stderr should not be blank
   End
 
-  It 'passes the original $2 to git cwc when given a git@ URL'
+  It 'passes the original project argument to git cwc when given a git@ URL'
     set_up_and_call() {
       export ATLASSIAN_API_TOKEN=test LINEAR_API_KEY=test
       # set_key probes the Keychain first; report the item as absent (exit 44)
@@ -154,6 +166,8 @@ Describe 'git-create-task.sh'
         'mkdir -p my-repo; echo "git $*"' \
         'true' \
         'true' \
+        'true' \
+        'true' \
         'true'
 
       PATH="${PWD}:${PROJECT_ROOT_DIR}:${PATH}" \
@@ -163,7 +177,8 @@ Describe 'git-create-task.sh'
     When call in_tempdir set_up_and_call
     The status should be success
     The stdout should end with '/my-repo'
-    The stderr should include 'cwc git@github.com:org/my-repo.git'
+    The stderr should include 'cwc --worktree='
+    The stderr should include '--start=TRUNK git@github.com:org/my-repo.git'
   End
 
   It 'processes each argument after the task as its own project'
@@ -177,8 +192,9 @@ Describe 'git-create-task.sh'
       # nothing: stub curl (Linear) and acli (Jira) to fail.
       mock_first_with_rest curl 'exit 1'
       mock_first_with_rest acli 'exit 1'
-      # CWD-independent mock: creates the project dir named after the cwc argument.
-      printf '%s\n' '#!/bin/sh' 'case "$1" in cwc) mkdir -p "$2" ;; esac' > git
+      # CWD-independent mock: creates the project dir named after the cwc project
+      # argument (the last one).
+      printf '%s\n' '#!/bin/sh' 'case "$1" in cwc) for last in "$@"; do :; done; mkdir -p "${last}" ;; esac' > git
       chmod +x git
 
       PATH="${PWD}:${PROJECT_ROOT_DIR}:${PATH}" \
@@ -207,6 +223,8 @@ Describe 'git-create-task.sh'
         'cat > /dev/null; printf "\nDo stuff\n"'
       mock_first_with_rest git \
         'mkdir -p my-repo' \
+        'true' \
+        'true' \
         'true' \
         'true' \
         'true'
@@ -240,6 +258,8 @@ Describe 'git-create-task.sh'
         'mkdir -p my-repo' \
         'true' \
         'true' \
+        'true' \
+        'true' \
         'true'
 
       PATH="${PWD}:${PROJECT_ROOT_DIR}:${PATH}" \
@@ -269,6 +289,8 @@ Describe 'git-create-task.sh'
         'cat > /dev/null; printf "\nDo stuff\n"'
       mock_first_with_rest git \
         'mkdir -p my-repo' \
+        'true' \
+        'true' \
         'true' \
         'true' \
         'true'
@@ -306,6 +328,8 @@ Describe 'git-create-task.sh'
         'mkdir -p my-repo' \
         'true' \
         'true' \
+        'true' \
+        'true' \
         'true'
 
       PATH="${PWD}:${PROJECT_ROOT_DIR}:${PATH}" \
@@ -331,8 +355,9 @@ Describe 'git-create-task.sh'
         'cat > /dev/null; printf "\nDo stuff\n"' \
         'echo "{}"' \
         'cat > /dev/null; printf "my-repo\nother-repo\n"'
-      # CWD-independent mock: creates the project dir named after the cwc argument.
-      printf '%s\n' '#!/bin/sh' 'case "$1" in cwc) mkdir -p "$2" ;; esac' > git
+      # CWD-independent mock: creates the project dir named after the cwc project
+      # argument (the last one).
+      printf '%s\n' '#!/bin/sh' 'case "$1" in cwc) for last in "$@"; do :; done; mkdir -p "${last}" ;; esac' > git
       chmod +x git
 
       PATH="${PWD}:${PROJECT_ROOT_DIR}:${PATH}" \
@@ -388,6 +413,8 @@ Describe 'git-create-task.sh'
         'mkdir -p my-repo' \
         'true' \
         'true' \
+        'true' \
+        'true' \
         'true'
 
       PATH="${PWD}:${PROJECT_ROOT_DIR}:${PATH}" \
@@ -398,6 +425,38 @@ Describe 'git-create-task.sh'
     The status should be success
     The stdout should equal 'noel⁄abc-123-fix-thing/my-repo'
     The stderr should not be blank
+  End
+
+  It 'adds a worktree of the cache hub on a new task branch, recording its stack metadata'
+    set_up_and_call() {
+      init_cache_env
+      export ATLASSIAN_API_TOKEN=test LINEAR_API_KEY=test
+      printf '%s\n' '#!/bin/sh' 'exit 44' > security
+      chmod +x security
+      # Every Linear/Jira lookup yields nothing, so the slug is the bare task.
+      mock_first_with_rest curl 'exit 1'
+      mock_first_with_rest acli 'exit 1'
+      mkdir ./work
+      cd ./work
+
+      "${PROJECT_ROOT_DIR}/git-create-task.sh" ABC-123 my-repo 2>/dev/null
+
+      hub="${HOME}/.cache/git/cache.invalid/org/my-repo"
+      echo "branch:$(git -C ABC-123/my-repo branch --show-current)"
+      echo "parent:$(git -C ABC-123/my-repo config branch.ABC-123.parent)"
+      echo "union-is-trunk:$([ "$(git -C ABC-123/my-repo config branch.ABC-123.union)" = "$(git -C "${hub}" rev-parse origin/main)" ] && echo yes)"
+      echo "task-id:$(git -C ABC-123/my-repo config branch.ABC-123.task-id)"
+      echo "listed:$(git -C "${hub}" worktree list --porcelain | grep -c '^worktree .*/ABC-123/my-repo$')"
+    }
+
+    When call in_tempdir set_up_and_call
+    The status should be success
+    The line 1 of stdout should equal 'ABC-123/my-repo'
+    The line 2 of stdout should equal 'branch:ABC-123'
+    The line 3 of stdout should equal 'parent:main'
+    The line 4 of stdout should equal 'union-is-trunk:yes'
+    The line 5 of stdout should equal 'task-id:ABC-123'
+    The line 6 of stdout should equal 'listed:1'
   End
 
 End

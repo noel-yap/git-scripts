@@ -27,7 +27,7 @@ The repository includes a sample Git config (see `.gitconfig`) that defines hand
 - `cb` → `git-ch-branch.sh` — Switch to a branch.
 - `clone-or-pull` → `git-clone-or-pull.sh` — Clone if missing, otherwise pull (see "git clone-or-pull").
 - `ct` → `git-create-task.sh "$@"` — Create a task workspace for one or more projects and open each created project directory via `ide` (requires an `ide` command on PATH).
-- `cwc` → `git-clone-with-cache.sh` — Clone via local cache (see "git clone-with-cache").
+- `cwc` → `git-clone-with-cache.sh` — Clone via local cache, or add a worktree of the cache (see "git clone-with-cache").
 - `epr` → `git-edit-pr.sh` — Create a PR and open it (see "git edit-pr").
 - `get` → `git-get.sh` — Fetch and switch to a remote branch (see "git get").
 - `graft` → `git-graft.sh` — Rebase a branch (or all child branches) onto the current branch (see "git graft").
@@ -41,6 +41,7 @@ The repository includes a sample Git config (see `.gitconfig`) that defines hand
 - `reap` → `git-reap.sh` — Update cache, rebase on trunk (see "git reap").
 - `rmcb` → `git-rmcb.sh` — Remove and recreate a branch (see "git rmcb").
 - `rpr` → open the workspace created by `git-review-pr.sh` via `ide` — Review a PR locally (requires an `ide` command on PATH).
+- `rt` → `git-rm-task.sh` — Remove task/review directories and their worktrees (see "git rm-task").
 - `sever` → `git-sever.sh` — Force-delete local branches (see "git sever").
 - `snapshot` → `git-snapshot.sh` — Quick working snapshot using stash (see "git snapshot").
 - `sow` → `git-sow.sh` — Push the current branch; if an `upstream` remote exists, push with `--set-upstream upstream`.
@@ -153,6 +154,7 @@ git cb [BRANCH_NAME]
 ```
 - If `BRANCH_NAME` is `-`, switches to the previous branch (`@{-1}`).
 - If omitted, switches to the repo’s configured `init.defaultBranch`.
+- If another worktree has the branch checked out, fails with a message naming that worktree's path instead of git's error.
 
 ### git clone-or-pull
 Clone a repo if missing, otherwise `git pull` in the existing directory.
@@ -174,6 +176,15 @@ GIT_DOMAIN=github.com GIT_ORG=my-org git clone-with-cache PROJECT_NAME
 - Clones from the local cache into `./PROJECT_NAME`.
 - Sets push URL to `git@${GIT_DOMAIN}:${GIT_ORG}/${PROJECT_NAME}.git`.
 
+Worktree mode (used by `git ct` and `git rpr`):
+```
+git clone-with-cache --worktree=BRANCH [--start=START_POINT] [--track] PROJECT_NAME
+```
+- Treats the cache clone (`~/.cache/git/${GIT_DOMAIN}/${GIT_ORG}/PROJECT_NAME`) as a "hub": it is updated, its `origin` stays the real remote, `upstream` is set once on it and fetched.
+- Adds a linked worktree of the hub at `./PROJECT_NAME` with `BRANCH` checked out, so one fetch updates every task and branches/stack metadata (`branch.*.parent`, `.union`, `.task-id`) are shared.
+- `--start=START_POINT` creates `BRANCH` from that ref (`TRUNK` means `origin`'s default branch); without it `BRANCH` must already exist. `--track` makes the new branch track `START_POINT` (the default is no tracking). An existing `BRANCH` is reused and fast-forwarded; one checked out in another worktree is an error naming it.
+- Existing non-worktree caches are valid hubs, and clones made without `--worktree` keep working as before. The hub's own checkout should stay on trunk.
+
 ### git create-task
 Create a working directory for a task, clone one or more projects into it, and create a branch named after the task in each. If `ATLASSIAN_API_TOKEN` is set, the task summary is fetched (from Linear, falling back to Jira) and included in the branch name.
 
@@ -191,13 +202,13 @@ Arguments:
   - A Linear issue URL (`https://linear.app/<workspace>/issue/TASK_ID/<title-slug>`) yields `TASK_ID`; any trailing path, query string, or fragment is trimmed.
   - A Jira URL with a `selectedIssue` query parameter uses that value (takes precedence over a `/browse/` path segment).
   - Otherwise a Jira URL whose path contains `/browse/TASK_ID` uses that segment.
-- `PROJECT…` — (optional) one or more project directory names, or `git@host:org/repo.git` SSH URLs from which the repo name is extracted. Each value is passed through to `git cwc` in full, and each project is cloned and branched independently. When omitted, projects are instead derived from the Linear issue's `"Repositories"` label group (see Behavior); if none are given and no such label is found, the command exits with an error.
+- `PROJECT…` — (optional) one or more project directory names, or `git@host:org/repo.git` SSH URLs from which the repo name is extracted. Each value is passed through to `git cwc` in full, and each project becomes a worktree and is branched independently. When omitted, projects are instead derived from the Linear issue's `"Repositories"` label group (see Behavior); if none are given and no such label is found, the command exits with an error.
 
 Behavior:
 - Prefers the Linear issue's suggested `branchName` (e.g. `noel/abc-123-fix-thing`), with punctuation unicodified so it is safe as a git ref and directory name (`/` becomes `⁄`). Otherwise, if `ATLASSIAN_API_TOKEN` is set, looks up the task summary (from Linear via its GraphQL API, falling back to Jira via `acli`) and composes a branch/directory name of the form `TASK_ID：SUMMARY`. Otherwise uses just `TASK_ID`. The required API credential (`LINEAR_API_KEY` or `ATLASSIAN_API_TOKEN`) is resolved from the environment, macOS Keychain, 1Password, or AWS Secrets Manager.
 - When no `PROJECT` is given, fetches the Linear issue's `"Repositories"` label group and uses each label's value (with any `org/` prefix stripped to a bare repo name) as a project. This assumes the label's org matches your configured default org (`GIT_ORG`, used by `git cwc`) — a repo actually hosted under a different org will silently resolve to the wrong remote.
 - Creates a subdirectory named after the branch and `cd`s into it.
-- For each `PROJECT`, runs `git cwc PROJECT` to set up the repo (requires your local `git cwc` helper), then inside the project creates branch `branchName`, `TASK_ID：SUMMARY` (or `TASK_ID` if no token) and sets upstream.
+- For each `PROJECT`, runs `git cwc --worktree=BRANCH --start=TRUNK PROJECT` (requires your local `git cwc` helper), which adds a linked worktree of the project's cache hub in the task directory on a new branch (`branchName`, `TASK_ID：SUMMARY`, or `TASK_ID` if no token) created from trunk. The branch's `parent` (trunk), `union` (the starting trunk commit) and `task-id` are recorded in the hub's shared config. Remove the task with `git rt`. Task directories made by older versions are plain clones and keep working.
 - Prints one `TASK_SLUG/PROJECT` workspace path per project to stdout; git and diagnostic output goes to stderr. The `ct` alias opens each printed path in `ide`.
 
 ### git edit-pr
@@ -238,7 +249,7 @@ git graft «LOWER»..«UPPER»
 ```
 Behavior:
 - No args: recursively grafts all child branches of the current branch (branches whose `branch.«name».parent` config matches the current branch). Errors if no child branches are found when called directly; warns if called recursively and a branch has no children.
-- `«BRANCH»`: rebases commits in the range `«branch.«BRANCH».union»..«BRANCH»` onto the current branch using `git rebase --onto`, then recursively grafts any children of `«BRANCH»`. Requires `branch.«BRANCH».union` to be set (use `git bud` to create branches so this is set automatically). Errors if no union is found.
+- `«BRANCH»`: rebases commits in the range `«branch.«BRANCH».union»..«BRANCH»` onto the current branch using `git rebase --onto`, then recursively grafts any children of `«BRANCH»`. If `«BRANCH»` is checked out in another worktree, it is rebased in place there (it can't be switched to) and the cascade continues from that worktree. Requires `branch.«BRANCH».union` to be set (use `git bud` to create branches so this is set automatically). Errors if no union is found.
 - `«LOWER»..«UPPER»`: cherry‑picks the explicit open-closed commit range onto the current branch with no branch metadata required.
 
 ### git mcb
@@ -264,15 +275,16 @@ git merge-pr
 ```
 
 ### git pull-with-cache
-Update a repository when `origin` points to a local mirror and then pull the default branch from the remote.
+Bring the current repository up to date with trunk.
 
 Usage:
 ```
 git pull-with-cache
 ```
 Notes:
-- Expects `origin` fetch URL to be a local path (e.g., a mirrored checkout).
-- Pulls in the mirror, then pulls the repo’s `init.defaultBranch` from `origin`.
+- In a clone made from the cache by `git cwc` (its `origin` fetch URL is a local path), pulls in the cache first, then pulls the repo’s `init.defaultBranch` from `origin`.
+- In a worktree of the cache hub (its `origin` is the real remote) a single `git pull origin <trunk>` is enough.
+- Runs `git worktree prune` afterwards to drop records of worktrees whose directories are gone.
 
 ### git reap
 Rebase the current branch on top of trunk after ensuring a cache directory is up to date.
@@ -282,11 +294,11 @@ Usage:
 git reap
 ```
 Behavior:
-- Updates `~/.cache/grail` (custom cache; adjust to your setup).
-- Switches to `init.defaultBranch`, pulls, switches back, and rebases onto trunk.
+- Switches to `init.defaultBranch`, runs `git pull-with-cache`, and grafts the branch (and its children) onto trunk.
+- If trunk is checked out in another worktree (e.g. the cache hub), it can't be switched to; instead trunk is pulled in that worktree and `git graft` runs from there, rebasing this worktree's branch in place.
 
 ### git review-pr
-Prepare a local workspace to review a PR URL: clone (or update) the repo, fetch the PR’s head branch, and switch to it.
+Prepare a local workspace to review a PR URL: update the project's cache hub, fetch the PR’s head branch, and add a worktree on it.
 
 Usage:
 ```
@@ -296,25 +308,43 @@ Requirements:
 - `gh` configured and authenticated.
 - `git clone-with-cache` (`git cwc`) available on PATH.
 Behavior:
-- Creates a directory named after the PR’s head branch (with unicode punctuation normalized) and clones the project inside it via `git cwc`, reusing the local cache.
-- Adds fetch for the PR branch on an `upstream` remote, fetches it, and checks it out.
+- Creates a directory named after the PR’s head branch (with unicode punctuation normalized) and adds a linked worktree of the project's cache hub inside it via `git cwc --worktree=BRANCH --start=upstream/BRANCH --track`, so it takes seconds and the PR branch tracks `upstream/BRANCH`.
+- Prints the worktree path as its last line. Remove it with `git rt`.
+
+### git rm-task
+Remove task (or PR review) directories created by `git ct` / `git rpr`.
+
+Usage:
+```
+git rt [--force] [--delete-merged] TASK_DIR [TASK_DIR…]
+```
+Options:
+- `--force` — also remove worktrees with uncommitted changes, and delete plain clones left by older versions of `git ct` (otherwise refused, since that can discard unpushed work).
+- `--delete-merged` — also delete each project's branch (via `git sever`) when it is merged into the hub's `origin` trunk; unmerged branches are kept.
+
+Behavior:
+- Runs `git worktree remove` from the hub for each project worktree in `TASK_DIR`, prunes the hub's stale worktree records, then deletes `TASK_DIR` (including `tmp`, `.envrc`, `.workspace`).
+- Without `--force`, a dirty worktree makes git refuse; that directory is kept.
+- Also deletes Claude Code's per-path state (`~/.claude/projects/<path with non-alphanumerics as '-'>`, honoring `CLAUDE_CONFIG_DIR`) for each removed worktree and `TASK_DIR`; the shared memory directory is kept.
 
 ### git rmcb
 Remove a branch locally (force) and immediately recreate it and switch to it.
 
 Usage:
 ```
-git rmcb BRANCH
+git rmcb [--force] BRANCH
 ```
 - Internally runs `git sever BRANCH` then `git mcb BRANCH`.
+- If another worktree has `BRANCH` checked out, fails naming it; `--force` removes that worktree first.
 
 ### git sever
 Force‑delete one or more local branches.
 
 Usage:
 ```
-git sever BRANCH [BRANCH…]
+git sever [--force] BRANCH [BRANCH…]
 ```
+- A branch checked out in another worktree can't be deleted: without `--force`, nothing is deleted and each such worktree's path is reported. With `--force`, that worktree is removed first (`git worktree remove`, which still refuses one with uncommitted changes).
 
 ### git sow
 Push the current branch. If an `upstream` remote exists, push with `--set-upstream upstream HEAD` so the branch tracks the upstream remote.

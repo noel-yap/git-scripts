@@ -1,12 +1,12 @@
 # shellcheck shell=bash
 
-# get_cache_dir — prints the value of cache.dir from git config,
-# falling back to the fetch remote URL if cache.dir is not set.
-get_cache_dir() {
-  git config cache.dir || git remote get-url origin
-}
+# is_cache_clone — succeeds when origin's URL is a local directory, i.e. the
+# current repository is a clone made from the per-project cache by
+# `git cwc`. It fails for linked worktrees of the cache itself (the "hub"),
+# whose origin is the real remote.
+is_cache_clone() {
+  local origin_url
+  origin_url="$(git remote get-url origin)" || return 1
 
-# set_cache_dir DIR — sets cache.dir in git config to DIR.
-set_cache_dir() {
-  git config cache.dir "$1"
+  [[ -d "${origin_url}" ]]
 }

@@ -83,7 +83,7 @@ _linear_issue_query() {
   local _task="$1"
   local _selection="$2"
 
-  set_key LINEAR_API_KEY
+  set_key LINEAR_API_KEY || return
 
   # $id/$query are GraphQL and jq variables, intentionally not shell-expanded.
   # shellcheck disable=SC2016

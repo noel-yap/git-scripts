@@ -1,0 +1,4 @@
+#!/bin/sh
+# Spec stub: stands in for the real `aws` so specs never reach real
+# credential stores. Exits 127 like a command that is not installed.
+exit 127

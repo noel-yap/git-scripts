@@ -25,12 +25,9 @@ readonly BRANCH_DIR="$(unicodify_punctuation "${BRANCH}")"
   mkdir -p "${BRANCH_DIR}"
   cd "${BRANCH_DIR}"
 
-  git cwc "$1"
+  # A linked worktree of the project's cache hub, tracking the PR branch.
+  git cwc --worktree="${BRANCH}" --start="upstream/${BRANCH}" --track "$1"
   cd "${PROJECT}"
-
-  git config --add remote.upstream.fetch "+refs/heads/${BRANCH}:refs/remotes/upstream/${BRANCH}"
-  git fetch upstream "${BRANCH}"
-  git switch "${BRANCH}"
 
   pwd
 )

@@ -192,6 +192,57 @@ Describe 'git-graft.sh'
     The stdout should include 'initial'
   End
 
+  It 'grafts a stack whose children are checked out in other worktrees'
+    set_up_and_call() {
+      {
+        mkdir hub
+        cd hub
+        init_repo
+
+        PATH="${PROJECT_ROOT_DIR}:${PATH}" \
+          GIT_CONFIG_GLOBAL="${PROJECT_ROOT_DIR}/.gitconfig" \
+          git bud feature
+        echo feature-change > feature-file
+        git add feature-file
+        git commit -m 'feature commit'
+
+        PATH="${PROJECT_ROOT_DIR}:${PATH}" \
+          GIT_CONFIG_GLOBAL="${PROJECT_ROOT_DIR}/.gitconfig" \
+          git bud subfeature
+        echo subfeature-change > subfeature-file
+        git add subfeature-file
+        git commit -m 'subfeature commit'
+
+        git switch main
+        git worktree add ../feature-wt feature
+        git worktree add ../subfeature-wt subfeature
+        echo main-change > main-file
+        git add main-file
+        git commit -m 'main commit'
+
+        PATH="${PROJECT_ROOT_DIR}:${PATH}" \
+          GIT_CONFIG_GLOBAL="${PROJECT_ROOT_DIR}/.gitconfig" \
+          "${PROJECT_ROOT_DIR}/git-graft.sh" feature
+      } >/dev/null 2>&1
+
+      echo "current:$(git branch --show-current)"
+      echo "feature-wt:$(git -C ../feature-wt branch --show-current)"
+      echo "subfeature-wt:$(git -C ../subfeature-wt branch --show-current)"
+      git log --oneline subfeature
+    }
+
+    When call in_tempdir set_up_and_call
+    The status should be success
+    The stdout should include 'current:main'
+    The stdout should include 'feature-wt:feature'
+    The stdout should include 'subfeature-wt:subfeature'
+    The stdout should include 'subfeature commit'
+    The stdout should include 'feature commit'
+    The stdout should include 'main commit'
+    The stdout should include 'initial'
+  End
+
+
   It 'grafts a branch with multiple commits onto the current branch'
     set_up_and_call() {
       {

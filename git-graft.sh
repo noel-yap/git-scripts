@@ -57,10 +57,21 @@ else
 
     target_branch="$(get_current_branch)"
     readonly target_branch
-    git switch "${branch}"
-    git rebase --onto "${target_branch}" "${union}"
-    git config "branch.${branch}.union" "$(git merge-base HEAD "${target_branch}")"
+    # A branch checked out in another worktree can't be switched to here, so
+    # rebase it in place there and continue the cascade from that worktree.
+    branch_worktree="$(get_other_branch_worktree "${branch}")"
+    readonly branch_worktree
+    if [[ -n "${branch_worktree}" ]]; then
+      git_in_worktree "${branch_worktree}" rebase --onto "${target_branch}" "${union}"
+      git config "branch.${branch}.union" "$(git merge-base "${branch}" "${target_branch}")"
 
-    GIT_GRAFT_DEPTH=$(( ${GIT_GRAFT_DEPTH:-0} + 1 )) git graft
+      GIT_GRAFT_DEPTH=$(( ${GIT_GRAFT_DEPTH:-0} + 1 )) git_in_worktree "${branch_worktree}" graft
+    else
+      git switch "${branch}"
+      git rebase --onto "${target_branch}" "${union}"
+      git config "branch.${branch}.union" "$(git merge-base HEAD "${target_branch}")"
+
+      GIT_GRAFT_DEPTH=$(( ${GIT_GRAFT_DEPTH:-0} + 1 )) git graft
+    fi
   fi
 fi

@@ -17,3 +17,42 @@ init_remote() {
   git push origin main
   git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 }
+# init_cache_env — in the current (temp) directory, sets up everything the
+# cache/worktree scripts (git-clone-with-cache.sh and friends) need, with no
+# network access:
+# - HOME is ./fakehome, so the cache hub lands in
+#   ./fakehome/.cache/git/cache.invalid/org/my-repo.
+# - ./seed is a working repo (one commit on main); ./remotes/org/my-repo.git is
+#   a bare clone of it standing in for the real remote.
+# - A private GIT_CONFIG_GLOBAL includes the project's .gitconfig (aliases,
+#   identity) and rewrites git@cache.invalid: URLs to the local bare remote, so
+#   `git cwc my-repo` and git@cache.invalid:org/my-repo.git both resolve to it.
+# - GIT_DOMAIN/GIT_ORG name that remote, and the project's scripts are on PATH.
+# Requires PROJECT_ROOT_DIR. Call it inside in_tempdir.
+init_cache_env() {
+  export HOME="${PWD}/fakehome"
+  mkdir -p "${HOME}" seed remotes/org
+  {
+    printf '[include]\n\tpath = %s/.gitconfig\n' "${PROJECT_ROOT_DIR}"
+    printf '[url "file://%s/remotes/"]\n\tinsteadOf = git@cache.invalid:\n' "${PWD}"
+  } > "${HOME}/gitconfig"
+  export GIT_CONFIG_GLOBAL="${HOME}/gitconfig"
+  (cd seed && init_repo) >/dev/null 2>&1
+  git clone --bare seed remotes/org/my-repo.git >/dev/null 2>&1
+  export GIT_DOMAIN=cache.invalid
+  export GIT_ORG=org
+  PATH="${PROJECT_ROOT_DIR}:${PATH}"
+  export PATH
+}
+
+# push_to_remote FILE MESSAGE — commits a new FILE on main in the seed repo and pushes
+# it to the bare remote created by init_cache_env.
+push_to_remote() {
+  (
+    cd "${HOME}/../seed"
+    echo "$2" > "$1"
+    git add "$1"
+    git commit -m "$2"
+    git push "${HOME}/../remotes/org/my-repo.git" main
+  ) >/dev/null 2>&1
+}

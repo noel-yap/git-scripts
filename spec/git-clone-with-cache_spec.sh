@@ -86,4 +86,119 @@ EOF
     The stdout should include 'git clone-or-pull git@gitlab.com:other-org/other-repo.git'
   End
 
+  Describe 'worktree mode'
+
+    # The hub is the per-project cache clone; with --worktree it is not
+    # cloned from but added to.
+    hub_dir() {
+      echo "${HOME}/.cache/git/cache.invalid/org/my-repo"
+    }
+
+    It 'adds a worktree of the cache hub on a new branch from trunk'
+      set_up_and_call() {
+        init_cache_env
+        mkdir work
+        cd ./work
+        "${PROJECT_ROOT_DIR}/git-clone-with-cache.sh" \
+          --worktree=task --start=TRUNK git@cache.invalid:org/my-repo.git >/dev/null 2>&1
+
+        echo "branch:$(git -C my-repo branch --show-current)"
+        echo "tracking:$(git -C my-repo config branch.task.merge || echo none)"
+        echo "listed:$(git -C "$(hub_dir)" worktree list --porcelain | grep -c "^worktree .*/work/my-repo$")"
+        echo "head-is-trunk:$([ "$(git -C my-repo rev-parse HEAD)" = "$(git -C "$(hub_dir)" rev-parse origin/main)" ] && echo yes)"
+        echo "upstream:$(git -C "$(hub_dir)" remote get-url upstream)"
+      }
+
+      When call in_tempdir set_up_and_call
+      The status should be success
+      The line 1 of stdout should equal 'branch:task'
+      The line 2 of stdout should equal 'tracking:none'
+      The line 3 of stdout should equal 'listed:1'
+      The line 4 of stdout should equal 'head-is-trunk:yes'
+      The line 5 of stdout should end with 'remotes/org/my-repo.git'
+    End
+
+    It 'configures Claude memory sharing inside the worktree'
+      set_up_and_call() {
+        init_cache_env
+        mkdir work
+        cd ./work
+        "${PROJECT_ROOT_DIR}/git-clone-with-cache.sh" \
+          --worktree=task --start=TRUNK git@cache.invalid:org/my-repo.git >/dev/null 2>&1
+
+        jq -r .autoMemoryDirectory my-repo/.claude/settings.local.json
+        git -C my-repo check-ignore -q .claude/settings.local.json && echo ignored
+      }
+
+      When call in_tempdir set_up_and_call
+      The status should be success
+      The line 1 of stdout should end with '/.cache/git/cache.invalid/org/my-repo.claude-memory'
+      The line 2 of stdout should equal 'ignored'
+    End
+
+    It 'tracks the start point with --track'
+      set_up_and_call() {
+        init_cache_env
+        mkdir work
+        cd ./work
+        "${PROJECT_ROOT_DIR}/git-clone-with-cache.sh" \
+          --worktree=task --start=upstream/main --track git@cache.invalid:org/my-repo.git >/dev/null 2>&1
+
+        git -C my-repo config branch.task.remote
+      }
+
+      When call in_tempdir set_up_and_call
+      The status should be success
+      The stdout should equal 'upstream'
+    End
+
+    It 'reuses a hub that already exists, picking up new upstream commits'
+      set_up_and_call() {
+        init_cache_env
+        mkdir work1 work2
+        (
+          cd ./work1
+          "${PROJECT_ROOT_DIR}/git-clone-with-cache.sh" \
+            --worktree=task1 --start=TRUNK git@cache.invalid:org/my-repo.git
+        ) >/dev/null 2>&1
+        push_to_remote new-file 'second commit'
+        (
+          cd ./work2
+          "${PROJECT_ROOT_DIR}/git-clone-with-cache.sh" \
+            --worktree=task2 --start=TRUNK git@cache.invalid:org/my-repo.git
+        ) >/dev/null 2>&1
+
+        git -C work2/my-repo log --format=%s
+        git -C "$(hub_dir)" worktree list --porcelain | grep -c '^worktree '
+      }
+
+      When call in_tempdir set_up_and_call
+      The status should be success
+      The line 1 of stdout should equal 'second commit'
+      The line 2 of stdout should equal 'initial'
+      The line 3 of stdout should equal '3'
+    End
+
+    It 'fails, naming the worktree, when another worktree has the branch checked out'
+      set_up_and_call() {
+        init_cache_env
+        mkdir work1 work2
+        (
+          cd ./work1
+          "${PROJECT_ROOT_DIR}/git-clone-with-cache.sh" \
+            --worktree=task --start=TRUNK git@cache.invalid:org/my-repo.git
+        ) >/dev/null 2>&1
+        cd ./work2
+        "${PROJECT_ROOT_DIR}/git-clone-with-cache.sh" \
+          --worktree=task --start=TRUNK git@cache.invalid:org/my-repo.git >/dev/null
+      }
+
+      When call in_tempdir set_up_and_call
+      The status should be failure
+      The stderr should include "Branch 'task' is checked out in worktree:"
+      The stderr should include 'work1/my-repo'
+    End
+
+  End
+
 End
